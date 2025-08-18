@@ -1,61 +1,79 @@
-/*---------------------------------------------------------------------------------*/
-                                /*Item Class*/
-class Item {
+/*Retool classes for polymorphism*/
+#ifndef FUNCTIONS_HPP
+#define FUNCTIONS_HPP
+
+#include <string>
+#include <vector>
+#include <memory>
+#include <iosfwd> // for std::ostream
+
+// new base item class
+class BaseItem {
+protected:
     int id;
     std::string name;
     double price;
     int quantity;
 
-public:
-    void init(int id, std::string name, double price, int quantity) {
-        this->id = id;
-        this->name = name;
-        this->price = price;
-        this->quantity = quantity;
-    }
 
-    Item(int id = 0, std::string name = "", double price = 0.0, int quantity = 0) // Constructor
+    public:
+        BaseItem(int id = 0, std::string name = "", double price = 0.0, int quantity = 0) // Constructor
         : id(id), name(name), price(price), quantity(quantity) {}
 
-    void display() const {
-        std::cout << "ID: " << id << ", Name: " << name
-                  << ", Price: " << price << ", Quantity: " << quantity << std::endl;
-    }
-    // Getters for item properties
-    int getId() const { return id; }
-    std::string getName() const { return name; }
-    double getPrice() const { return price; }
-    int getQuantity() const { return quantity; }
+        virtual ~BaseItem() = default; // destructor
 
-    // Setters for item properties
-    void setId(int newId) { id = newId; }
-    void setName(const std::string& newName) { name = newName; }
-    void setPrice(double newPrice) { price = newPrice; }
-    void setQuantity(int newQuantity) { quantity = newQuantity; }
-    
+        virtual void init(int id_, const std::string& name_, double price_, int quantity_) {
+        id = id_; name = name_; price = price_; quantity = quantity_;
+    }
+
+        virtual void display() const = 0;
+        virtual void serialize(std::ostream& os) const = 0; // writes one line in csv file, pass the format as parameter
+        virtual std::unique_ptr<BaseItem> clone() const = 0; // create a deep copy
+        virtual std::string getType() const = 0; // get the type of the item
+
+        // getters
+        int getId() const { return id; }
+        std::string getName() const { return name; }
+        double getPrice() const { return price; }
+        int getQuantity() const { return quantity; }
+
+        // setters
+        void setName(const std::string& newName) { name = newName; }
+        void setPrice(double newPrice) { price = newPrice; }
+        void setQuantity(int newQuantity) { quantity = newQuantity; }
 };
-/*---------------------------------------------------------------------------------*/
+
+// default item
+class Item : public BaseItem {
+    public:
+        using BaseItem::BaseItem;
+
+        void display() const override;
+        void serialize(std::ostream& os) const override;
+        std::unique_ptr<BaseItem> clone() const override {
+            return std::make_unique<Item>(*this);
+        }
+        std::string getType() const override {
+            return "Item";
+        }
+};
 
 int createSave(std::string save_directory);
-
 bool scanSaveDirectory(std::string save_directory, std::string target_extension);
-
 void printMenu();
 
-std::vector<Item> loadSave(std::string full_directory);
+std::unique_ptr<BaseItem> createItemFromCSV(const std::string& line);
+std::vector<std::unique_ptr<BaseItem>> loadSave(std::string full_directory);
 
-void showAllItems(const std::vector<Item>& allItems);
+void showAllItems(const std::vector<std::unique_ptr<BaseItem>>& allItems);
+void addItem(std::vector<std::unique_ptr<BaseItem>>& allItems, std::string full_directory);
+void removeItem(std::vector<std::unique_ptr<BaseItem>>& allItems);
+void modifyItem(std::vector<std::unique_ptr<BaseItem>>& allItems);
+void saveToFile(const std::vector<std::unique_ptr<BaseItem>>& allItems, const std::string& full_directory);
+void searchItem(const std::vector<std::unique_ptr<BaseItem>>& allItems);
 
-void addItem(std::vector<Item>& allItems, std::string full_directory);
+std::vector<std::unique_ptr<BaseItem>> backupVector(const std::vector<std::unique_ptr<BaseItem>>& allItems);
 
-void removeItem(std::vector<Item>& allItems);
+void undoLastAction(std::vector<std::unique_ptr<BaseItem>>& allItems, const std::vector<std::unique_ptr<BaseItem>>& backupItems);
 
-void modifyItem(std::vector<Item>& allItems);
-
-void saveToFile(const std::vector<Item>& allItems, const std::string& full_directory);
-
-void searchItem(const std::vector<Item>& allItems);
-
-std::vector<Item> backupVector(const std::vector<Item>& allItems);
-
-void undoLastAction(std::vector<Item>& allItems, const std::vector<Item>& backupItems);
+#endif // FUNCTIONS_HPP

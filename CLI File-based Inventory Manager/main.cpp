@@ -19,6 +19,7 @@ Simple search/filter by name or price range*/
 #include <string>
 #include <fstream>
 #include <filesystem>
+#include <memory>
 
 #include "functions.hpp"
 
@@ -30,8 +31,6 @@ int main() {
     std::string target_extension = ".csv"; // expected save file extension
 
     namespace fs = std::filesystem;
-
-    // pare down try/catch block to only catch filesystem errors
 
     bool save_file_exists = false; // flag to check if save file exists
 
@@ -45,17 +44,18 @@ int main() {
             std::cerr << "No save directory found" << std::endl;
             // create new save directory
             if(std::filesystem::create_directories(save_directory)) {
-                while(!save_file_exists) { // if no valid save file found, create a new save file
-                    std::cout << "No valid save file found, creating new save file" << std::endl;
-                    // create a new save file
-                    createSave(save_directory); // create save file
-                    save_file_exists = scanSaveDirectory(save_directory, target_extension); // after creating a new save file, scan the directory again
-                }
             }
         }
     } catch (const fs::filesystem_error& ex) {
 
         std::cerr << "Filesystem error: " << ex.what() << std::endl;
+    }
+
+    while(!save_file_exists) { // if no valid save file found, create a new save file
+        std::cout << "No valid save file found, creating new save file" << std::endl;
+        // create a new save file
+        createSave(save_directory); // create save file
+        save_file_exists = scanSaveDirectory(save_directory, target_extension); // after creating a new save file, scan the directory again
     }
 
     // Collect valid save files into a vector
@@ -64,6 +64,11 @@ int main() {
         if(fs::is_regular_file(entry.status()) && entry.path().extension() == target_extension) {
             valid_files.push_back(entry);
         }
+    }
+
+    if (valid_files.empty()) {
+        std::cerr << "No valid save files found." << std::endl;
+        return 1;
     }
 
     // Display valid save files with numbers
@@ -110,7 +115,7 @@ int main() {
     std::string full_directory = save_directory + "/" + save_file_name; // full path to the selected save file
 
     // create a vector to hold all items
-    std::vector<Item> allItems; // Vector to hold all items
+    std::vector<std::unique_ptr<BaseItem>> allItems;
 
     // now that we have a valid save file, we can load it
     if(!save_file_name.empty()) {
@@ -122,6 +127,7 @@ int main() {
         }
     } else {
         std::cerr << "No save file selected" << std::endl;
+        return 1;
     }
 
     // main loop

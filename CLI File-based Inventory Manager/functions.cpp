@@ -14,11 +14,17 @@
 void Item::display() const {
     std::cout << "ID: " << id << ", Name: " << name << ", Price: " << price << ", Quantity: " << quantity << '\n';
 }
-
 void Item::serialize(std::ostream& os) const {
     os << getType() << ',' << id << ',' << name << ',' << price << ',' << quantity << '\n';
 }
 
+// Liquid overrides
+void LiquidItem::display() const {
+    std::cout << "ID: " << id << ", Name: " << name << ", Price: " << price << ", Quantity: " << quantity << " Container: " << containerType << ", Volume: " << volume << ", Notes: " << notes << std::endl;
+}
+void LiquidItem::serialize(std::ostream& os) const {
+    os << getType() << ',' << id << ',' << name << ',' << price << ',' << quantity << ',' << containerType << ',' << volume << ',' << notes << '\n';
+}
 
 int createSave(std::string save_directory) {
     std::string save_file_name = "";
@@ -74,14 +80,19 @@ std::unique_ptr<BaseItem> createItemFromCSV(const std::string& line) {
     if(isHeaderLine(line)) return nullptr; // check for header line
 
     std::stringstream ss(line);
-    std::string item_type, item_id, item_name, item_price, item_quantity;
+    std::vector<std::string> columns;
+    std::string cell;
+
+    while(std::getline(ss, cell, ',')) columns.push_back(cell);
+
+    if(columns.size() < 5) return nullptr; // must have at least 5 columns for generic item type,id,name,price,quantity
     
-    // expected format Type,ID,Name,Price,Quantity
-    if (!std::getline(ss, item_type, ',')) return nullptr;
-    if (!std::getline(ss, item_id, ',')) return nullptr;
-    if (!std::getline(ss, item_name, ',')) return nullptr;
-    if (!std::getline(ss, item_price, ',')) return nullptr;
-    if (!std::getline(ss, item_quantity, ',')) return nullptr;
+    // generic item fields common to all item types
+    const std::string& item_type = columns[0];
+    const std::string& item_id = columns[1];
+    const std::string& item_name = columns[2];
+    const std::string& item_price = columns[3];
+    const std::string& item_quantity = columns[4];
 
     try {
         int id = std::stoi(item_id); // convert ID to integer
@@ -90,6 +101,11 @@ std::unique_ptr<BaseItem> createItemFromCSV(const std::string& line) {
 
         if (item_type == "Item") {
             return std::make_unique<Item>(id, item_name, price, quantity);
+        } else if (item_type == "LiquidItem") {
+            std::string containerType = (columns.size() > 5) ? columns[5] : "";
+            double volume = (columns.size() > 6) ? std::stod(columns[6]) : 0.0;
+            std::string notes = (columns.size() > 7) ? columns[7] : "";
+            return std::make_unique<LiquidItem>(id, item_name, price, quantity, containerType, volume, notes);
         }
 
         /* expand for future item types ie "Liquid", "Gas" etc.*/
@@ -184,6 +200,21 @@ void showAllItems(const std::vector<std::unique_ptr<BaseItem>>& allItems) {
 
 void addItem(std::vector<std::unique_ptr<BaseItem>>& allItems, std::string full_directory) {
     
+    std::string type;
+    std::cout << "Select item type: \n"
+              << "[1] Generic Item\n"
+              << "[2] Liquid Item\n";
+    
+    std::getline(std::cin, type);
+    if(type.empty() || type.length() > 1 || (type[0] < '1' || type[0] > '2')) {
+        std::cout << "Invalid entry. Please try again." << std::endl;
+        return; // exit function if input is invalid
+    }
+    bool isLiquid = (type == "2" || type == "Liquid" || type == "liquid"); // check if user selected liquid item type
+    // repeat for different item types in the future
+    // bool isGas
+
+
     int id;
     std::string name;
     double price;
@@ -223,9 +254,35 @@ void addItem(std::vector<std::unique_ptr<BaseItem>>& allItems, std::string full_
     }
     std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n'); // Clear the input buffer after reading all inputs
 
-    auto newItem = std::make_unique<Item>(id, name, price, quantity); // Create a new item using the Item constructor
-    newItem->display();
-    allItems.push_back(std::move(newItem)); // Move the new item into the vector
+    if(isLiquid) {
+        std::string containerType;
+        double volume;
+        std::string notes;
+
+        std::cout << "Enter Container Type (e.g., barrel/tank/bottle): ";
+        std::getline(std::cin, containerType);
+
+        std::cout << "Enter Volume in liters: ";
+        std::cin >> volume;
+        if(std::cin.fail() || volume < 0) {
+            std::cin.clear();
+            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+            throw std::invalid_argument("Invalid volume input. Please enter a valid non-negative number.");
+        }
+        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+
+        std::cout << "Enter any additional notes if necessary: ";
+        std::getline(std::cin, notes);
+
+        auto newLiquidItem = std::make_unique<LiquidItem>(id, name, price, quantity, containerType, volume, notes); // Create a new liquid item using the LiquidItem constructor
+        newLiquidItem->display(); // display new item to user
+        allItems.push_back(std::move(newLiquidItem)); // Move the new liquid item into the vector
+    } else {
+        // default to generic item type
+        auto newItem = std::make_unique<Item>(id, name, price, quantity); // Create a new item using the Item constructor
+        newItem->display();
+        allItems.push_back(std::move(newItem)); // Move the new item into the vector
+    }
 
     saveToFile(allItems, full_directory);
     std::cout << "Item added successfully" << std::endl;

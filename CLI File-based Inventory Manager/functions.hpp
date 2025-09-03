@@ -58,6 +58,34 @@ class Item : public BaseItem {
         }
 };
 
+// Liquid Item
+class LiquidItem : public BaseItem {
+    std::string containerType; // bottle, barrel, tank
+    double volume; // in liters, add logic to add 'L' when displayed
+    std::string notes; // extra information about item
+
+    public:
+        LiquidItem(int id = 0, const std::string& name = "", double price = 0.0, int quantity = 0,
+                   const std::string& containerType = "", double volume = 0.0, const std::string& notes = "")
+            : BaseItem(id, name, price, quantity), containerType(containerType), volume(volume), notes(notes) {}
+
+        // getters
+        const std::string& getContainerType() const { return containerType; }
+        double getVolume() const { return volume; }
+        const std::string& getNotes() const { return notes; }
+
+        // setters
+        void setContainerType(const std::string& c) { containerType = c; }
+        void setVolume(double v) { volume = v; }
+        void setNotes(const std::string& n) { notes = n; }
+
+        // overrides
+        void display() const override;
+        void serialize(std::ostream& os) const override;
+        std::unique_ptr<BaseItem> clone() const override { return std::make_unique<LiquidItem>(*this); }
+        std::string getType() const override { return "LiquidItem"; }
+};
+
 int createSave(std::string save_directory);
 bool scanSaveDirectory(std::string save_directory, std::string target_extension);
 void printMenu();
